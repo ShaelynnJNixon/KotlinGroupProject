@@ -25,16 +25,10 @@ class Queen(override val board: Board, override val color: PieceColor, override 
                 if (move.first !in 0..7 || move.second !in 0..7) {
                     break
                 }
-                if (board.spotIsOccupied(move)) {
-                    val otherPiece: Piece? = board.pieceAtPosition(move)
-                    if (otherPiece != null) {
-                        if (otherPiece.color != this.color) {
-                            validMoves.add(move)
-                            break // Cannot move behind enemy piece
-                        }
-                    } else {
-                        break // Cannot move to or behind ally piece
-                    }
+                val otherPiece = board.pieceAtPosition(move)
+                if (otherPiece != null) {
+                    if (otherPiece.color != color) validMoves.add(move)
+                    break // A piece blocks every square beyond it.
                 }
                 validMoves.add(move)
             }
@@ -58,19 +52,8 @@ class Queen(override val board: Board, override val color: PieceColor, override 
                 if (move.first !in 0..7 || move.second !in 0..7) {
                     break
                 }
-                if (board.spotIsOccupied(move)) {
-                    val otherPiece: Piece? = board.pieceAtPosition(move)
-                    if (otherPiece != null) {
-                        if (otherPiece.color != this.color) {
-                            threatens.add(move)
-                            break // Cannot threaten behind enemy piece
-                        }
-                    } else {
-                        threatens.add(move)
-                        break // Cannot threaten behind ally piece
-                    }
-                }
                 threatens.add(move)
+                if (board.spotIsOccupied(move)) break // A piece blocks every square beyond it.
             }
         }
 
