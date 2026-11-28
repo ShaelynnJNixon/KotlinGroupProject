@@ -3,58 +3,40 @@ package com.example.app
 class Pawn(override val board: Board, override val color: PieceColor, override var position: Pair<Int, Int>) : Piece(board, color, position) {
     override val type: PieceType = PieceType.PAWN
 
-    // Determine the direction the pawn should move based on where it starts on the board
-    val verticalDirection = if (position.second > 4) 1 else -1
+    // White pawns move toward row 0; black pawns move toward row 7.
+    val verticalDirection = if (color == PieceColor.WHITE) -1 else 1
     var hasMoved = false // Used when determining if the pawn can move 2 spots for its first move
 
     override fun canMoveTo(): ArrayList<Pair<Int, Int>> {
-        val validMoves = ArrayList<Pair<Int,Int>>()
-        if (!hasMoved) { // If it hasn't moved, has option to move 2 spaces
-            if (board.spotIsFree(Pair(position.first, position.second+(2*verticalDirection)))) {
-                validMoves.add(Pair(position.first, position.second+(2*verticalDirection)))
+        val validMoves = ArrayList<Pair<Int, Int>>()
+        val (x, y) = position
+        val oneStep = Pair(x, y + verticalDirection)
+
+        if (oneStep.second in 0..7 && board.spotIsFree(oneStep)) {
+            validMoves.add(oneStep)
+
+            val startingRow = if (color == PieceColor.WHITE) 6 else 1
+            val twoStep = Pair(x, y + (2 * verticalDirection))
+            if (!hasMoved && y == startingRow && board.spotIsFree(twoStep)) {
+                validMoves.add(twoStep)
             }
         }
-        if (board.spotIsFree(Pair(position.first, position.second+(1*verticalDirection)))) {
-            validMoves.add(Pair(position.first, position.second+(1*verticalDirection)))
-        }
-        // Possible pawn diagonal moves (captures)
-        if (board.spotIsOccupied(Pair(position.first-1, position.second+(1*verticalDirection)))) {
-            val otherPiece: Piece? = board.pieceAtPosition(position)
-            if (otherPiece != null) {
-                if (otherPiece.color != this.color) {
-                    validMoves.add(Pair(position.first - 1, position.second + (1*verticalDirection)))
+
+        for (deltaX in listOf(-1, 1)) {
+            val captureSquare = Pair(x + deltaX, y + verticalDirection)
+            if (captureSquare.first in 0..7 && captureSquare.second in 0..7) {
+                val otherPiece = board.pieceAtPosition(captureSquare)
+                if (otherPiece != null && otherPiece.color != color) {
+                    validMoves.add(captureSquare)
                 }
             }
         }
-        if (board.spotIsOccupied(Pair(position.first+1, position.second+(1*verticalDirection)))) {
-            val otherPiece: Piece? = board.pieceAtPosition(position)
-            if (otherPiece != null) {
-                if (otherPiece.color != this.color) {
-                    validMoves.add(Pair(position.first + 1, position.second + (1*verticalDirection)))
-                }
-            }
-        }
+
         return validMoves
     }
 
     override fun moveTo(position: Pair<Int, Int>) {
-        if (position.first !in 0..7 || position.second !in 0..7) {
-            error("Position out of bounds")
-        }
-        if (board.spotIsOccupied(position)) {
-            val otherPiece = board.pieceAtPosition(position)
-            if (otherPiece != null) {
-                if (otherPiece.color != this.color) {
-                    board.capture(otherPiece)
-                } else {
-                    error("Collision with ally piece")
-                }
-            } else {
-                error("Unexpected null piece return from pieceAtPosition()")
-            }
-        }
-        this.position = position
-        board.updatePosition(this, position)
+        super.moveTo(position)
         hasMoved = true
         if (position.second == 0 || position.second == 7) {
             promote()
@@ -62,12 +44,15 @@ class Pawn(override val board: Board, override val color: PieceColor, override v
     }
 
     override fun threatens(): ArrayList<Pair<Int, Int>> {
-        val threatens = ArrayList<Pair<Int,Int>>()
-        if (position.first-1 > -1) {
-            threatens.add(Pair(position.first - 1, position.second + (1 * verticalDirection)))
-        }
-        if (position.first+1 < 8) {
-            threatens.add(Pair(position.first + 1, position.second + (1 * verticalDirection)))
+        val threatens = ArrayList<Pair<Int, Int>>()
+        val targetY = position.second + verticalDirection
+        if (targetY in 0..7) {
+            if (position.first - 1 in 0..7) {
+                threatens.add(Pair(position.first - 1, targetY))
+            }
+            if (position.first + 1 in 0..7) {
+                threatens.add(Pair(position.first + 1, targetY))
+            }
         }
         return threatens
     }

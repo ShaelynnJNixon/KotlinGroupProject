@@ -40,23 +40,7 @@ class Bishop(override val board: Board, override val color: PieceColor, override
     }
 
     override fun moveTo(position: Pair<Int, Int>) {
-        if (position.first !in 0..7 || position.second !in 0..7) {
-            error("Position out of bounds")
-        }
-        if (board.spotIsOccupied(position)) {
-            val otherPiece = board.pieceAtPosition(position)
-            if (otherPiece != null) {
-                if (otherPiece.color != this.color) {
-                    board.capture(otherPiece)
-                } else {
-                    error("Collision with ally piece")
-                }
-            } else {
-                error("Unexpected null piece return from pieceAtPosition()")
-            }
-        }
-        this.position = position
-        board.updatePosition(this, position)
+        super.moveTo(position)
     }
 
     override fun threatens(): ArrayList<Pair<Int, Int>> {

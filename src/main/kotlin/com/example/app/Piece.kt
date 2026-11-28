@@ -28,23 +28,8 @@ abstract class Piece(open val board: Board, open val color: PieceColor, open var
      * @param position The position to move to
      */
     open fun moveTo(position: Pair<Int, Int>) {
-        if (position.first !in 0..7 || position.second !in 0..7) {
-            error("Position out of bounds")
-        }
-        if (board.spotIsOccupied(position)) {
-            val otherPiece = board.pieceAtPosition(position)
-            if (otherPiece != null) {
-                if (otherPiece.color != this.color) {
-                    board.capture(otherPiece)
-                } else {
-                    error("Collision with ally piece")
-                }
-            } else {
-                error("Unexpected null piece return from pieceAtPosition()")
-            }
-        }
-        this.position = position
-        board.updatePosition(this, position)
+        require(position in canMoveTo()) { "Illegal move for $type to $position" }
+        board.movePiece(this, position)
     }
 
     /**

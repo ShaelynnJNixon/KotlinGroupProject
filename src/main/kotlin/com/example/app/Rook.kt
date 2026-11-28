@@ -41,23 +41,7 @@ class Rook(override val board: Board, override val color: PieceColor, override v
     }
 
     override fun moveTo(position: Pair<Int, Int>) {
-        if (position.first !in 0..7 || position.second !in 0..7) {
-            error("Position out of bounds")
-        }
-        if (board.spotIsOccupied(position)) {
-            val otherPiece = board.pieceAtPosition(position)
-            if (otherPiece != null) {
-                if (otherPiece.color != this.color) {
-                    board.capture(otherPiece)
-                } else {
-                    error("Collision with ally piece")
-                }
-            } else {
-                error("Unexpected null piece return from pieceAtPosition()")
-            }
-        }
-        this.position = position
-        board.updatePosition(this, position)
+        super.moveTo(position)
         hasMoved = true
     }
 
@@ -108,12 +92,4 @@ class Rook(override val board: Board, override val color: PieceColor, override v
 //        this.hasMoved = hasMoved
 //    }
 
-    /**
-     * Function for setting the position property of this rook
-     * This will only ever be used because of a king's castle move.
-     * @param position the position to set this rook to
-     */
-    fun updatePosition(position: Pair<Int, Int>) {
-        this.position = position
-    }
 }

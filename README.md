@@ -1,6 +1,6 @@
-# Kotlin Desktop Starter
+# Kotlin Desktop Chess Board
 
-A small Kotlin desktop application built with Compose Multiplatform. It opens a native window and includes a working button as a starting point for your UI.
+A Kotlin desktop chess board built with Compose Multiplatform. The GUI shows the current board, highlights moves for the selected piece, and displays whose turn it is.
 
 ## Requirements
 
@@ -9,24 +9,22 @@ A small Kotlin desktop application built with Compose Multiplatform. It opens a 
 
 ## Run
 
-From the project folder:
+From the project folder in PowerShell:
 
 ```powershell
-gradle run
+.\gradlew.bat run
 ```
+
+Click one of the current player's pieces to select it, then click a highlighted square to move.
 
 ## Build a native installer
 
 ```powershell
-gradle packageDistributionForCurrentOS
+.\gradlew.bat packageDistributionForCurrentOS
 ```
 
 The installer is written under `build/compose/binaries`.
 
 ## Project layout
 
-```text
-src/main/kotlin/com/example/app/Main.kt  App entry point and starter screen
-build.gradle.kts                         Kotlin, Compose, and packaging setup
-settings.gradle.kts                      Gradle project configuration
-```
+The piece model is in `src/main/kotlin/com/example/app/`; `Main.kt` connects it to the desktop UI.
