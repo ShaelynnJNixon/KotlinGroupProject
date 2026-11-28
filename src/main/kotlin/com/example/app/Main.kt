@@ -38,7 +38,7 @@ private const val BOARD_SIZE = 8
 fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
-        title = "Chess Board",
+        title = "Chess Engine",
         state = rememberWindowState(size = DpSize(720.dp, 780.dp)),
     ) {
         MaterialTheme {
@@ -101,11 +101,6 @@ private fun ChessBoardScreen() {
                 text = status,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = "Select a piece, then choose a highlighted square",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 6.dp, bottom = 18.dp),
             )
 
             Column(
