@@ -4,7 +4,12 @@ class Board {
     // Coordinates use Pair(x, y), so access the array as positions[x][y].
     private val positions: Array<Array<Piece?>> = Array(8) { arrayOfNulls<Piece>(8) }
 
+    // Square a pawn just skipped over with a two-square move, or null.
+    // GameState updates this after every move; Pawn reads it for en passant.
+    var enPassantTarget: Pair<Int, Int>? = null
+
     fun initBoard() {
+        enPassantTarget = null
         for (column in 0..7) {
             positions[column].fill(null)
             positions[column][6] = Pawn(this, PieceColor.WHITE, Pair(column, 6))
@@ -76,15 +81,18 @@ class Board {
         piece.position = position
     }
 
-
-    fun promote(piece: Piece) {
+    fun promote(piece: Piece, promoteTo: PieceType = PieceType.QUEEN) {
         require(piece.type == PieceType.PAWN) { "Only pawns can be promoted" }
         require(piece.position.second == 0 || piece.position.second == 7) {
             "A pawn can only be promoted on the opposite end of the board"
         }
+        require(promoteTo in PROMOTION_CHOICES) { "A pawn cannot promote to $promoteTo" }
 
         val (x, y) = piece.position
-        positions[x][y] = Queen(this, piece.color, piece.position)
+        val promoted = createPiece(promoteTo, piece.color, piece.position)
+        // A promoted rook cannot count for castling
+        if (promoted is Rook) promoted.hasMoved = true
+        positions[x][y] = promoted
     }
 
     fun spotIsThreatenedByColor(spot: Pair<Int, Int>, color: PieceColor): Boolean {
@@ -111,5 +119,9 @@ class Board {
         PieceType.KNIGHT -> Knight(this, color, position)
         PieceType.ROOK -> Rook(this, color, position)
         PieceType.PAWN -> Pawn(this, color, position)
+    }
+
+    private companion object {
+        val PROMOTION_CHOICES = listOf(PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT)
     }
 }
