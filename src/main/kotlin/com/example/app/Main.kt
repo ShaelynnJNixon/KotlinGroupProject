@@ -32,14 +32,34 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.platform.SystemFont
 
 private const val BOARD_SIZE = 8
+private val BOT_COLOR = PieceColor.BLACK
+private const val MIN_THINK_TIME = 500L
+
+private val LightSquare = Color(0xFFEEEED2)
+private val DarkSquare = Color(0xFF769656)
+private val SelectSquare = Color(0xFFF6F669)
+private val MoveDot = Color(0x55000000)
+private val CaptureColor = Color(0x99E57373)
+private val LastMoveColor = Color(0x80BACA44)
+
+@OptIn(ExperimentalTextApi::class)
+private val PieceFont = FontFamily(SystemFont("Segoe UI Symbol"))
 
 fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
         title = "Chess Engine",
-        state = rememberWindowState(size = DpSize(720.dp, 780.dp)),
+        state = rememberWindowState(size = DpSize(720.dp, 800.dp)),
     ) {
         MaterialTheme {
             ChessBoardScreen()
@@ -50,10 +70,14 @@ fun main() = application {
 @Composable
 private fun ChessBoardScreen() {
     val board = remember { Board().apply { initBoard() } }
+    val scope = rememberCoroutineScope()
     var squares by remember { mutableStateOf(board.snapshot()) }
     var currentTurn by remember { mutableStateOf(PieceColor.WHITE) }
     var selectedSquare by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var legalMoves by remember { mutableStateOf(emptySet<Pair<Int, Int>>()) }
+    var gameEnd by remember { mutableStateOf<String?>(null)}
+    var previousMove by remember { mutableStateOf<Move?>(null)}
+    var isBotThinking by remember { mutableStateOf(false) }
 
     val inCheck = squares.asSequence()
         .flatten()
@@ -62,9 +86,48 @@ private fun ChessBoardScreen() {
             val opposingColor = if (currentTurn == PieceColor.WHITE) PieceColor.BLACK else PieceColor.WHITE
             board.spotIsThreatenedByColor(king.position, opposingColor)
         } ?: false
-    val status = "${currentTurn.displayName()} to move${if (inCheck) " — Check" else ""}"
+
+
+    val status = when {
+        gameEnd != null -> gameEnd!!
+        isBotThinking -> "${BOT_COLOR.displayName()} is thinking\u2026"
+        else -> "${currentTurn.displayName()} to move${if (inCheck) " \u2014 Check" else ""}"
+    }
+
+    fun gameFinishedCheck(colorToMove: PieceColor) {
+        if (board.allLegalMoves(colorToMove).isEmpty()) {
+            gameEnd = if (board.isKingChecked(colorToMove)) {
+                "Checkmate \u2014 ${opposite(colorToMove).displayName()} wins"
+            } else {
+                "Stalemate \u2014 draw"
+            }
+        }
+    }
+
+    fun BoStartTurn(){
+        isBotThinking = true
+        scope.launch {
+            val startTime = System.currentTimeMillis()
+            val move = withContext(Dispatchers.Default) {
+                bestMove(board, BOT_COLOR)
+            }
+            val elapsed = System.currentTimeMillis() - startTime
+            if (elapsed < MIN_THINK_TIME) delay(MIN_THINK_TIME - elapsed)
+
+            if (move != null) {
+                board.pieceAtPosition(move.from)?.moveTo(move.to)
+                previousMove = move
+            }
+            currentTurn = opposite(BOT_COLOR)
+            squares = board.snapshot()
+            isBotThinking = false
+            gameFinishedCheck(currentTurn)
+        }
+    }
 
     fun onSquareClick(position: Pair<Int, Int>) {
+        if (isBotThinking || gameEnd != null || currentTurn == BOT_COLOR) return
+
         val (column, row) = position
         val clickedPiece = squares[row][column]
         val currentSelection = selectedSquare
@@ -73,15 +136,19 @@ private fun ChessBoardScreen() {
             val movingPiece = board.pieceAtPosition(currentSelection)
             if (movingPiece != null && movingPiece.color == currentTurn) {
                 movingPiece.moveTo(position)
-                currentTurn = if (currentTurn == PieceColor.WHITE) PieceColor.BLACK else PieceColor.WHITE
+                previousMove = Move(currentSelection, position)
+                currentTurn = BOT_COLOR
                 squares = board.snapshot()
             }
             selectedSquare = null
             legalMoves = emptySet()
+            gameFinishedCheck(BOT_COLOR)
+            if (gameEnd == null) BoStartTurn()
         } else if (clickedPiece != null && clickedPiece.color == currentTurn) {
             selectedSquare = position
-            legalMoves = clickedPiece.canMoveTo()
-                .filter { target -> board.pieceAtPosition(target)?.type != PieceType.KING }
+            legalMoves = board.allLegalMoves(currentTurn)
+                .filter { it.from == position }
+                .map { it.to }
                 .toSet()
         } else {
             selectedSquare = null
@@ -116,37 +183,51 @@ private fun ChessBoardScreen() {
                             val piece = squares[row][column]
                             val isSelected = selectedSquare == position
                             val isLegalMove = position in legalMoves
-                            val squareColor = when {
-                                isSelected -> Color(0xFFFFC107)
-                                isLegalMove -> Color(0xFF81C784)
-                                (row + column) % 2 == 0 -> Color.White
-                                else -> Color.Black
+                            val baseColor = if ((row + column) % 2 == 0) LightSquare else DarkSquare
+                            val overlayColor = when {
+                                isSelected -> SelectSquare
+                                isLegalMove && piece != null -> CaptureColor
+                                previousMove?.from == position || previousMove?.to == position -> LastMoveColor
+                                else -> Color.Transparent
                             }
 
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .background(squareColor)
+                                    .background(baseColor)
+                                    .background(overlayColor)
                                     .clickable { onSquareClick(position) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (piece != null) {
-                                    val pieceColor = if (piece.color == PieceColor.WHITE) Color.White else Color.Black
-                                    val medallionColor = if (piece.color == PieceColor.WHITE) Color.Black else Color.White
-                                    Box(
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .background(medallionColor, CircleShape),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
+                                    if (piece.color == PieceColor.WHITE) {
                                         Text(
-                                            text = piece.glyph(),
-                                            color = pieceColor,
-                                            fontSize = 31.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            text = piece.filledInGlyph(),
+                                            color = Color.White,
+                                            fontSize = 50.sp,
+                                            fontFamily = PieceFont
+                                        )
+                                        Text(
+                                            text = piece.outlineGlyph(),
+                                            color = Color.Black,
+                                            fontSize = 50.sp,
+                                            fontFamily = PieceFont
+                                        )
+                                    } else {
+                                        Text(
+                                            text = piece.filledInGlyph(),
+                                            color = Color.Black,
+                                            fontSize = 50.sp,
+                                            fontFamily = PieceFont
                                         )
                                     }
+                                } else if (isLegalMove) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .background(MoveDot, CircleShape),
+                                    )
                                 }
                             }
                         }
@@ -162,14 +243,23 @@ private fun Board.snapshot(): List<List<Piece?>> =
         (0 until BOARD_SIZE).map { column -> pieceAtPosition(Pair(column, row)) }
     }
 
-private fun Piece.glyph(): String = when (type) {
-    PieceType.KING -> if (color == PieceColor.WHITE) "♔" else "♚"
-    PieceType.QUEEN -> if (color == PieceColor.WHITE) "♕" else "♛"
-    PieceType.ROOK -> if (color == PieceColor.WHITE) "♖" else "♜"
-    PieceType.BISHOP -> if (color == PieceColor.WHITE) "♗" else "♝"
-    PieceType.KNIGHT -> if (color == PieceColor.WHITE) "♘" else "♞"
-    PieceType.PAWN -> if (color == PieceColor.WHITE) "♙" else "♟"
-}
+private fun Piece.filledInGlyph(): String = when (type) {
+    PieceType.KING -> "\u265A"
+    PieceType.QUEEN -> "\u265B"
+    PieceType.ROOK -> "\u265C"
+    PieceType.BISHOP -> "\u265D"
+    PieceType.KNIGHT -> "\u265E"
+    PieceType.PAWN -> "\u265F"
+} + "\uFE0E"
+
+private fun Piece.outlineGlyph(): String = when (type) {
+    PieceType.KING -> "\u2654"
+    PieceType.QUEEN -> "\u2655"
+    PieceType.ROOK -> "\u2656"
+    PieceType.BISHOP -> "\u2657"
+    PieceType.KNIGHT -> "\u2658"
+    PieceType.PAWN -> "\u2659"
+} + "\uFE0E"
 
 private fun PieceColor.displayName(): String = when (this) {
     PieceColor.WHITE -> "White"
