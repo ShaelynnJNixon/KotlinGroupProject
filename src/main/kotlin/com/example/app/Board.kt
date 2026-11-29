@@ -69,6 +69,14 @@ class Board {
         piece.position = destination
     }
 
+    /** Puts a piece on a square and updates the piece's recorded position. */
+    fun placePiece(piece: Piece, position: Pair<Int, Int>) {
+        require(isOnBoard(position)) { "Position out of bounds: $position" }
+        positions[position.first][position.second] = piece
+        piece.position = position
+    }
+
+
     fun promote(piece: Piece) {
         require(piece.type == PieceType.PAWN) { "Only pawns can be promoted" }
         require(piece.position.second == 0 || piece.position.second == 7) {
