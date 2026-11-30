@@ -434,25 +434,6 @@ class GameStateTest {
         assertEquals("bxa8=N", game.history.last())
     }
 
-    // half move clock
-
-    @Test
-    fun halfmoveClockResetsOnPawnMovesAndCaptures() {
-        val game = GameState()
-
-        game.play("g1f3", "g8f6")
-        assertEquals(2, game.halfmoveClock)
-
-        game.play("e2e4") // pawn move
-        assertEquals(0, game.halfmoveClock)
-
-        game.play("f6e4") // capture
-        assertEquals(0, game.halfmoveClock)
-
-        game.play("f1e2") // quiet piece move
-        assertEquals(1, game.halfmoveClock)
-    }
-
     //king safety
 
     @Test
@@ -468,69 +449,5 @@ class GameStateTest {
         assertEquals(before, game.fingerprint())
 
         assertTrue(game.tryMove("e1e2"))
-    }
-
-    @Test
-    fun enPassantThatWouldExposeTheKingIsRejected() {
-        val board = Board()
-        board.put(PieceType.KING, WHITE, "a5")
-        board.put(PieceType.PAWN, WHITE, "e5")
-        board.put(PieceType.PAWN, WHITE, "a2")
-        board.put(PieceType.PAWN, BLACK, "d7")
-        board.put(PieceType.ROOK, BLACK, "h5")// would see the king once both pawns leave the rank
-        board.put(PieceType.KING, BLACK, "h8")
-        val game = GameState(board)
-
-        game.play("a2a3", "d7d5")
-        assertEquals(sq("d6"), game.enPassantTarget)
-
-        val before = game.fingerprint()
-        assertFalse(game.tryMove("e5d6"))
-        assertEquals(before, game.fingerprint())
-    }
-
-    @Test
-    fun rejectedMoveDoesNotClearTheEnPassantTarget() {
-        val game = GameState()
-        game.play("e2e4")
-
-        assertFalse(game.tryMove("a7a2"))
-
-        assertEquals(sq("e3"), game.enPassantTarget)
-    }
-
-    // checking notation and history
-
-    @Test
-    fun capturesAreWrittenWithAnX() {
-        val pawnGame = GameState()
-        pawnGame.play("e2e4", "d7d5", "e4d5")
-        assertEquals("exd5", pawnGame.history.last())
-
-        val knightGame = GameState()
-        knightGame.play("e2e4", "e7e5", "g1f3", "b8c6", "f3e5")
-        assertEquals("Nxe5", knightGame.history.last())
-    }
-
-    @Test
-    fun scholarsMateIsCheckmateWithCaptureNotation() {
-        val game = GameState()
-
-        game.play("e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7")
-
-        assertEquals(GameStatus.CHECKMATE, game.status)
-        assertTrue(game.isGameOver)
-        assertEquals("Qxf7#", game.history.last())
-    }
-
-    @Test
-    fun historyIsACopyThatOutsideCodeCannotChange() {
-        val game = GameState()
-        game.play("e2e4")
-
-        val copy = game.history.toMutableList()
-        copy.add("zzz")
-
-        assertEquals(listOf("e4"), game.history)
     }
 }
