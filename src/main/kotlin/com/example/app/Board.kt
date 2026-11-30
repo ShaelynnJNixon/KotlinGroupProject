@@ -109,6 +109,24 @@ class Board {
         return false
     }
 
+    fun copyBoard(): Board {
+        val newBoard = Board()
+        for (x in 0..7) {
+            for (y in 0..7) {
+                val piece = positions[x][y] ?: continue
+                val copiedPiece = newBoard.createPiece(piece.type, piece.color, Pair(x, y))
+                when (piece) {
+                    is Pawn -> (copiedPiece as Pawn).hasMoved = piece.hasMoved
+                    is Rook -> (copiedPiece as Rook).hasMoved = piece.hasMoved
+                    is King -> (copiedPiece as King).hasMoved = piece.hasMoved
+                    else -> {}
+                }
+                newBoard.positions[x][y] = copiedPiece
+            }
+        }
+        return newBoard
+    }
+    
     private fun isOnBoard(position: Pair<Int, Int>): Boolean =
         position.first in 0..7 && position.second in 0..7
 
