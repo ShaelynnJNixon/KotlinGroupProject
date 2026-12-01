@@ -28,12 +28,6 @@ class Pawn(override val board: Board, override val color: PieceColor, override v
                 val otherPiece = board.pieceAtPosition(captureSquare)
                 if (otherPiece != null && otherPiece.color != color) {
                     validMoves.add(captureSquare)
-                } else if (otherPiece == null && captureSquare == board.enPassantTarget) {
-                    // En passant the pawn that just skipped past sits beside this pawn
-                    val adjacent = board.pieceAtPosition(Pair(captureSquare.first, y))
-                    if (adjacent != null && adjacent.type == PieceType.PAWN && adjacent.color != color) {
-                        validMoves.add(captureSquare)
-                    }
                 }
             }
         }
@@ -41,23 +35,11 @@ class Pawn(override val board: Board, override val color: PieceColor, override v
         return validMoves
     }
 
-    override fun moveTo(position: Pair<Int, Int>) = moveTo(position, PieceType.QUEEN)
-
-    /**
-     * Moves the pawn, handling en passant captures and promotion.
-     * @param promoteTo the piece to promote to if the pawn reaches the last row
-     */
-    fun moveTo(position: Pair<Int, Int>, promoteTo: PieceType) {
-        // A diagonal move onto an empty square can only be en passant
-        val isEnPassant = position.first != this.position.first && board.spotIsFree(position)
-        val capturedSquare = Pair(position.first, this.position.second)
-
+    override fun moveTo(position: Pair<Int, Int>) {
         super.moveTo(position)
-        if (isEnPassant) board.capture(capturedSquare)
-
         hasMoved = true
         if (position.second == 0 || position.second == 7) {
-            board.promote(this, promoteTo)
+            promote()
         }
     }
 
