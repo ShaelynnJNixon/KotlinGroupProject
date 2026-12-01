@@ -40,10 +40,19 @@ import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.platform.SystemFont
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 
 private const val BOARD_SIZE = 8
 private val BOT_COLOR = PieceColor.BLACK
 private const val MIN_THINK_TIME = 500L
+private const val PIECE_SLIDE_MS = 150
 
 private val LightSquare = Color(0xFFEEEED2)
 private val DarkSquare = Color(0xFF769656)
@@ -177,7 +186,12 @@ private fun ChessBoardScreen() {
                     .aspectRatio(1f),
             ) {
                 for (row in 0 until BOARD_SIZE) {
-                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .zIndex(if (previousMove?.to?.second == row) 1f else 0f)
+                    ) {
                         for (column in 0 until BOARD_SIZE) {
                             val position = Pair(column, row)
                             val piece = squares[row][column]
@@ -190,38 +204,20 @@ private fun ChessBoardScreen() {
                                 previousMove?.from == position || previousMove?.to == position -> LastMoveColor
                                 else -> Color.Transparent
                             }
+                            val slideFrom = previousMove?.takeIf { it.to == position }?.slideOffset()
 
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
+                                    .zIndex(if (slideFrom != null) 1f else 0f)
                                     .background(baseColor)
                                     .background(overlayColor)
                                     .clickable { onSquareClick(position) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (piece != null) {
-                                    if (piece.color == PieceColor.WHITE) {
-                                        Text(
-                                            text = piece.filledInGlyph(),
-                                            color = Color.White,
-                                            fontSize = 50.sp,
-                                            fontFamily = PieceFont
-                                        )
-                                        Text(
-                                            text = piece.outlineGlyph(),
-                                            color = Color.Black,
-                                            fontSize = 50.sp,
-                                            fontFamily = PieceFont
-                                        )
-                                    } else {
-                                        Text(
-                                            text = piece.filledInGlyph(),
-                                            color = Color.Black,
-                                            fontSize = 50.sp,
-                                            fontFamily = PieceFont
-                                        )
-                                    }
+                                    PieceView(piece, slideFrom)
                                 } else if (isLegalMove) {
                                     Box(
                                         modifier = Modifier
@@ -265,3 +261,49 @@ private fun PieceColor.displayName(): String = when (this) {
     PieceColor.WHITE -> "White"
     PieceColor.BLACK -> "Black"
 }
+
+@Composable
+private fun PieceView(piece: Piece, slideFrom: Offset?) {
+    val slide = remember(piece, slideFrom) {
+        Animatable(slideFrom ?: Offset.Zero, Offset.VectorConverter)
+    }
+
+    LaunchedEffect(slide) {
+        slide.animateTo(Offset.Zero, tween(PIECE_SLIDE_MS, easing=FastOutSlowInEasing))
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                translationX = slide.value.x * size.width
+                translationY = slide.value.y * size.height
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (piece.color == PieceColor.WHITE) {
+            Text(
+                text = piece.filledInGlyph(),
+                color = Color.White,
+                fontSize = 50.sp,
+                fontFamily = PieceFont
+            )
+            Text(
+                text = piece.outlineGlyph(),
+                color = Color.Black,
+                fontSize = 50.sp,
+                fontFamily = PieceFont
+            )
+        } else {
+            Text(
+                text = piece.filledInGlyph(),
+                color = Color.Black,
+                fontSize = 50.sp,
+                fontFamily = PieceFont
+            )
+        }
+    }
+}
+
+private fun Move.slideOffset(): Offset =
+    Offset((from.first - to.first).toFloat(), (from.second - to.second).toFloat())
