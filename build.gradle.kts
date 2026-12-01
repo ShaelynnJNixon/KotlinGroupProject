@@ -14,6 +14,11 @@ kotlin {
 dependencies {
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
+    testImplementation(kotlin("test"))
+}
+
+tasks.test { 
+    useJUnitPlatform()
 }
 
 compose.desktop {
